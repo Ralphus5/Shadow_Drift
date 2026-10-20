@@ -12,7 +12,7 @@ FPS: Annotated[int, (25-120)] = 60
 MENU_GRAVITY: int = 981
 
 # colors
-COLOR: dict[str, str] = {'score_rectangle_phase': "#70C1FF",
+COLORS: dict[str, str] = {'score_rectangle_phase': "#70C1FF",
             'score_shadow_rectangle_phase': "#000000",
          'score_arrow_phase': "#000000",
             'score_shadow_arrow_phase': "#FFFFFF",

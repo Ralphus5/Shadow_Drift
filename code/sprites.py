@@ -7,37 +7,32 @@ class Player(pygame.sprite.Sprite):
         self.game = game
         self._layer = self.game.LAYERS['player']
         super().__init__(groups)
-        
+
+        # --- timers ---
+        self.timers: list[Timer] = []
+        self.iframes_timer = Timer(self.game, PLAYER_IFRAMES_DURATION)
+        self.timers.append(self.iframes_timer)
+        self.banana_boost_timer = Timer(self.game, BANANA_BOOST_DURATION, callback=self.game.buff_end_sound.play)
+        self.timers.append(self.banana_boost_timer)
+        self.ability_lasting_timer = Timer(self.game, PLAYER_ABILITY_DURATION)
+        self.timers.append(self.ability_lasting_timer)
+        self.ability_use_timer = Timer(self.game, PLAYER_ABILITY_COOLDOWN)
+        self.timers.append(self.ability_use_timer)
+        self.fire_power_lasting_timer = Timer(self.game, FIRE_POWER_DURATION, callback=self.game.buff_end_sound.play)
+        self.timers.append(self.fire_power_lasting_timer)
+        self.fire_power_use_timer = Timer(self.game, FIREBALL_SHOOT_COOLDOWN)
+        self.timers.append(self.fire_power_use_timer)
+        self.dash_lasting_timer = Timer(self.game, DASH_DURATION)
+        self.timers.append(self.dash_lasting_timer)
+        self.dash_use_timer = Timer(self.game, DASH_COOLDOWN)
+        self.timers.append(self.dash_use_timer)
+
         # --- gameplay attributes ---
         self.is_alive = True
         self.facing_right = False if self.game.current_phase in ('arrow', 'saw_blade') else True
         self.health = 2
         self.extra_life = 0
         self.speed = DEFAULT_PLAYER_SPEED
-        self.iframes = False
-        self.iframe_start = 0.0
-        self.banana_boosted = False
-        self.banana_boost_start = 0.0
-        self.fire_power = False
-        self.fire_power_start = 0.0
-        self.fireball_ready = True
-        self.last_fireball = 0.0
-
-        # --- ability system ---
-        self.want_ability = False
-        self.can_collide = True
-        self.ability_ready = True
-        self.ability_start_time = 0.0
-        self.ability_cooldown = PLAYER_ABILITY_COOLDOWN
-        self.ability_duration = PLAYER_ABILITY_DURATION
-
-        # s--- dash system ---
-        self.want_dash = False
-        self.dashing = False
-        self.dash_ready = True
-        self.dash_start_time = 0.0
-        self.dash_cooldown = DASH_COOLDOWN
-        self.dash_duration = DASH_DURATION
 
         # --- rendering ---
         self.image: pygame.Surface = self.game.player_sprite_variants[self.health]
@@ -56,41 +51,6 @@ class Player(pygame.sprite.Sprite):
         self.direction = pygame.Vector2(0,0)
         self.dash_direction = pygame.Vector2(0,0)
 
-    def activate_iframes(self) -> None:
-        if self.can_collide:
-            self.iframes = True
-            self.iframe_start = self.game.play_time
-
-    def dash(self) -> None:
-        if self.direction.length_squared() != 0:
-            self.game.dash_sound.play()
-            self.dashing = True
-            self.dash_start_time = self.game.play_time
-            self.dash_ready = False
-
-            # restrict to cardinal directions
-            if abs(self.direction.x) >= abs(self.direction.y):
-                self.dash_direction = pygame.Vector2(1 if self.direction.x > 0 else -1, 0)
-            elif abs(self.direction.y) > abs(self.direction.x):
-                self.dash_direction = pygame.Vector2(0, 1 if self.direction.y > 0 else -1)
-            self.dash_direction = pygame.Vector2(self.direction.normalize())
-
-    def activate_ability(self) -> None:
-        self.game.ability_sound.play()
-        self.ability_start_time = self.game.play_time
-        self.ability_ready = False
-        self.can_collide = False
-
-    def shoot_fireball(self, shoot_direction: pygame.Vector2) -> None:
-        self.fireball_ready = False
-        self.last_fireball = self.game.play_time
-        Fireball(self.game,
-                 self.game.LAYERS['player_fireballs'],
-                (self.game.all_sprites, self.game.player_fireball_sprites),
-                self.game.fireball_image,
-                shoot_direction,
-                origin=self.rect.center)
-
     def get_input(self) -> None:
         keys = pygame.key.get_pressed()
         recent_keys = pygame.key.get_just_pressed()
@@ -101,9 +61,12 @@ class Player(pygame.sprite.Sprite):
 
         # --- dash and ability---
         if recent_keys[KEY_BINDINGS["dash"]]:
-            self.want_dash = True
+            self.dash_lasting_timer.activate()
+            self.dash_use_timer.activate()
+            self.game.dash_sound.play()
+            
         if recent_keys[KEY_BINDINGS["ability"]]:
-            self.want_ability = True
+            self.activate_ability()
 
         # --- shoot fireball ---
         self.shoot_dir = pygame.Vector2()
@@ -135,59 +98,41 @@ class Player(pygame.sprite.Sprite):
             if abs(rx) > CONTROLLER_DEADZONE or abs(ry) > CONTROLLER_DEADZONE:
                 self.shoot_dir = pygame.Vector2(rx, ry)
 
-    def update_banana_boost(self) -> None:
-        if self.banana_boosted and self.game.play_time - self.banana_boost_start > BANANA_BOOST_DURATION:
-            self.banana_boosted = False
-            self.game.buff_end_sound.play()
-
-        if self.banana_boosted:
+    def update_speed(self) -> None:
+        if self.banana_boost_timer.active:
             self.speed = DEFAULT_PLAYER_SPEED + BANANA_SPEED_BOOST if self.health > 1 else ONE_LIFE_PLAYER_SPEED + BANANA_SPEED_BOOST
         else: 
             self.speed = DEFAULT_PLAYER_SPEED if self.health > 1 else ONE_LIFE_PLAYER_SPEED
 
-    def update_fire_power(self) -> None:
-        if not self.fire_power:
-            return
-        
-        if self.game.play_time - self.fire_power_start > FIRE_POWER_DURATION:
-            self.fire_power = False
-            self.game.buff_end_sound.play()
-            return
+    def dash(self) -> None:
+        if self.direction.length_squared() != 0:
 
-        if self.game.play_time - self.last_fireball > FIREBALL_SHOOT_COOLDOWN:
-            self.fireball_ready = True
+            # restrict to cardinal directions
+            if abs(self.direction.x) >= abs(self.direction.y):
+                self.dash_direction = pygame.Vector2(1 if self.direction.x > 0 else -1, 0)
+            elif abs(self.direction.y) > abs(self.direction.x):
+                self.dash_direction = pygame.Vector2(0, 1 if self.direction.y > 0 else -1)
+            self.dash_direction = pygame.Vector2(self.direction.normalize())
 
-        if self.fireball_ready and self.shoot_dir.length_squared() != 0:
-            self.shoot_fireball(self.shoot_dir)
+    def shoot_fireball(self, shoot_direction: pygame.Vector2) -> None:
+        if not self.fire_power_use_timer.active and self.fire_power_lasting_timer.active and self.shoot_dir.length_squared() != 0:
+            self.fire_power_use_timer.activate()
+            self.last_fireball = self.game.play_time
+            Fireball(self.game,
+                    self.game.LAYERS['player_fireballs'],
+                    (self.game.all_sprites, self.game.player_fireball_sprites),
+                    self.game.fireball_image,
+                    shoot_direction,
+                    origin=self.rect.center)
 
-    def update_dash(self) -> None:
-        if not self.dash_ready and self.game.play_time - self.dash_start_time > self.dash_cooldown:
-            self.dash_ready = True  
-
-        if self.dash_ready and self.want_dash and self.direction.length_squared() != 0:
-            self.dash()
-        self.want_dash = False
-
-        if self.dashing and self.game.play_time - self.dash_start_time > self.dash_duration:
-            self.dashing = False
-
-    def update_ability(self) -> None:
-        if not self.ability_ready and self.game.play_time - self.ability_start_time > self.ability_cooldown:
-            self.ability_ready = True
-
-        if self.ability_ready and self.want_ability:
-            self.activate_ability()
-        self.want_ability = False
-
-        if not self.can_collide and self.game.play_time - self.ability_start_time > self.ability_duration:
-            self.can_collide = True
-
-    def update_iframes(self) -> None:
-        if self.iframes and self.game.play_time - self.iframe_start > PLAYER_IFRAMES_DURATION:
-            self.iframes = False
+    def activate_ability(self) -> None:
+        if not self.ability_use_timer.active:
+            self.ability_lasting_timer.activate()
+            self.ability_use_timer.activate()
+            self.game.ability_sound.play()
 
     def apply_movement(self, dt: float) -> None:
-        if self.dashing:
+        if self.dash_lasting_timer.active:
             self.rect.center += dt * DASH_SPEED * self.dash_direction
             return
         
@@ -211,23 +156,22 @@ class Player(pygame.sprite.Sprite):
         self.rect.size = self.image.get_size()
 
         # --- banana trail ---
-        if self.banana_boosted and self.direction.length_squared() > 0:
+        if self.banana_boost_timer.active and self.direction.length_squared() > 0:
             PlayerBananaTrail(
                 self.game,
                 (self.game.all_sprites, self.game.player_effect_sprites),
                 self.rect.center,
             )
 
-
         # --- ability and iframes ---
-        if not self.can_collide or (self.game.play_time - self.dash_start_time < self.dash_duration and self.game.play_time > 1):
-            progress = (self.game.play_time - self.ability_start_time) / self.ability_duration
+        if self.ability_lasting_timer.active or (self.dash_lasting_timer.active and self.game.play_time > 1):
+            progress = (self.game.play_time - self.ability_lasting_timer.start_time) / self.ability_lasting_timer.duration
             progress = max(0.0, min(progress, 1.0))
             darkness = 255 - int(255 * min(progress * PLAYER_BLACK_FADE_SPEED, 1))
             overlay = pygame.Surface(self.image.get_size(), pygame.SRCALPHA)
             overlay.fill((darkness, darkness, darkness))
             self.image.blit(overlay, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-        elif self.iframes:
+        elif self.iframes_timer.active:
             flicker = 100 + int(105 * abs(sin(self.game.play_time * 20)))
             self.image.set_alpha(flicker)
         else:
@@ -235,11 +179,11 @@ class Player(pygame.sprite.Sprite):
 
     def update(self, dt: float) -> None:
         self.get_input()
-        self.update_banana_boost()
-        self.update_fire_power()
-        self.update_dash()
-        self.update_ability()
-        self.update_iframes()
+        for timer in self.timers:
+            timer.update()
+        self.update_speed()
+        self.dash()
+        self.shoot_fireball(self.shoot_dir)
         self.apply_movement(dt)
         self.update_appearance()
         self.rect.clamp_ip(pygame.Rect(-10, -7, WINDOW_WIDTH + 19, WINDOW_HEIGHT + 14))
@@ -252,8 +196,8 @@ class PlayerGlow(pygame.sprite.Sprite):
 
         self.variations = {"blue": pygame.Surface((80, 80), pygame.SRCALPHA),
                     "red": pygame.Surface((80, 80), pygame.SRCALPHA)}
-        pygame.draw.circle(self.variations["blue"], COLOR["blue_player_glow"], (40, 40), 40, width=5)
-        pygame.draw.circle(self.variations["red"], COLOR["red_player_glow"], (40, 40), 40, width=5)
+        pygame.draw.circle(self.variations["blue"], COLORS["blue_player_glow"], (40, 40), 40, width=5)
+        pygame.draw.circle(self.variations["red"], COLORS["red_player_glow"], (40, 40), 40, width=5)
         self.glow = self.variations['blue']
 
         self.image = pygame.Surface((1,1), pygame.SRCALPHA)
@@ -266,7 +210,7 @@ class PlayerGlow(pygame.sprite.Sprite):
         
         surf = self.variations['red'] if self.game.player.health == 1 else self.variations['blue']
         
-        if self.game.player.ability_ready:
+        if not self.game.player.ability_use_timer.active:
             self.image = surf
         else:
             self.image = pygame.Surface((1,1), pygame.SRCALPHA)
@@ -287,7 +231,7 @@ class PlayerFireOutline(pygame.sprite.Sprite):
             self.kill()
             return
         
-        if not self.game.player.fire_power:
+        if not self.game.player.fire_power_lasting_timer.active:
             self.image = pygame.Surface((1,1), pygame.SRCALPHA)
             self.rect.center = self.game.player.rect.center
             return
@@ -351,11 +295,11 @@ class PlayerBananaTrail(pygame.sprite.Sprite):
 
         if PlayerBananaTrail.BLUE_SURF is None:
             PlayerBananaTrail.BLUE_SURF = self._build_radial_glow(
-                radius, COLOR['blue_banana_trail']
+                radius, COLORS['blue_banana_trail']
             )
         if PlayerBananaTrail.RED_SURF is None:
             PlayerBananaTrail.RED_SURF = self._build_radial_glow(
-                radius, COLOR['red_banana_trail']
+                radius, COLORS['red_banana_trail']
             )
 
         base = (
@@ -530,7 +474,7 @@ class Fruit(pygame.sprite.Sprite):
                        (self.game.all_sprites, self.game.UI_text_sprites),
                        text,
                        font,
-                       COLOR[color_key],
+                       COLORS[color_key],
                        self.rect.center)
 
     def update(self, dt: float) -> None:
@@ -553,13 +497,11 @@ class Blueberry(Fruit):
 
 class Banana(Fruit):
     def apply_effect(self) -> None:
-        self.game.player.banana_boosted = True
-        self.game.player.banana_boost_start = self.game.play_time
+        self.game.player.banana_boost_timer.activate()
 
 class Chili(Fruit):
     def apply_effect(self) -> None:
-        self.game.player.fire_power = True
-        self.game.player.fire_power_start = self.game.play_time
+        self.game.player.fire_power_lasting_timer.activate()
 
 class Grapes(Fruit):
     def apply_effect(self) -> None:
@@ -583,7 +525,7 @@ class Obstacle(pygame.sprite.Sprite):
         self.image: pygame.Surface = image
         self.size: tuple[int, int] = self.image.get_size()
         self.speed = speed
-        self.effect_text_color = COLOR[(f'{self.size[0]}_' if self.__class__ == Rectangle else '') + f'{str(self.__class__.__name__).lower()}_shot_effect_text']
+        self.effect_text_color = COLORS[(f'{self.size[0]}_' if self.__class__ == Rectangle else '') + f'{str(self.__class__.__name__).lower()}_shot_effect_text']
         self.rect: pygame.Rect|pygame.FRect
         self.direction: pygame.Vector2
         
@@ -1198,7 +1140,7 @@ class LaserBeam(pygame.sprite.Sprite):
             beam_surf = pygame.transform.scale(base_img, (self.length, self.width))
         else:
             beam_surf = pygame.Surface((self.length, self.width), pygame.SRCALPHA)
-            beam_surf.fill((COLOR['rotten_shadow_laser']))
+            beam_surf.fill((COLORS['rotten_shadow_laser']))
 
         # Rotate to match direction.
         angle = degrees(atan2(-self.direction.y, self.direction.x))
@@ -1252,7 +1194,7 @@ class EffectText(pygame.sprite.Sprite):
         self._layer = self.game.LAYERS['ui_texts']
         super().__init__(groups)
         base = font.render(text, True, color)
-        shadow = font.render(text, True, (COLOR['effect_text_shadow']))
+        shadow = font.render(text, True, (COLORS['effect_text_shadow']))
         self.image: pygame.Surface = pygame.Surface(base.get_size(), pygame.SRCALPHA)
         self.image.blit(shadow, (2, 2))
         self.image.blit(base, (0, 0))

@@ -100,9 +100,11 @@ class Game:
                 # controller buttons
                 elif event.type == pygame.JOYBUTTONDOWN:
                     if event.button == PAD_B_BUTTON:
-                        self.player.want_dash = True
+                        self.dash_sound.play()
+                        self.player.dash_lasting_timer.activate()
+                        self.player.dash_use_timer.activate()
                     elif event.button == PAD_A_BUTTON:
-                        self.player.want_ability = True
+                        self.player.activate_ability()
                     elif event.button in (PAD_START_BUTTON, PAD_SELECT_BUTTON, PAD_HOME_BUTTON) and self.player.is_alive and self.requested_state != 'game_over':
                         self.requested_state = 'stop'
 
@@ -213,17 +215,17 @@ class Game:
                         self.credits_instances.append(CreditsText(self.credits_texts[self.header_counter-1],
                                     self.fonts['credits_header'],
                                     (WINDOW_CENTER[0], WINDOW_HEIGHT),
-                                    COLOR['credits_header'],))
+                                    COLORS['credits_header'],))
                         self.credits_instances.append(CreditsText("Raphael Glueck",
                                     self.fonts['credits_name'],
                                     (WINDOW_CENTER[0], WINDOW_HEIGHT + 50),
-                                    COLOR['credits_name'],))
+                                    COLORS['credits_name'],))
                     else: 
                         if not getattr(self, 'last_created', False): 
                             self.credits_instances.append(CreditsText("Thanks for playing!",
                                         self.fonts['credits_header'],
                                         (WINDOW_CENTER[0], WINDOW_HEIGHT),
-                                        COLOR['title_text'],))
+                                        COLORS['title_text'],))
                             self.last_created = True
 
             # --- game over state ---
@@ -287,8 +289,8 @@ class Game:
                         self.control_texts.append(ClickableText("Reset to Defaults",
                                                                 self.fonts["settings_texts"],
                                                                 (WINDOW_CENTER[0], 110),
-                                                                COLOR['clickable_text_buttons'],
-                                                                COLOR['clickable_text_buttons_hovered'],
+                                                                COLORS['clickable_text_buttons'],
+                                                                COLORS['clickable_text_buttons_hovered'],
                                                                 self.menu_select_sound,
                                                                 self.menu_hover_sound))
 
@@ -299,8 +301,8 @@ class Game:
                             self.control_texts.append(ClickableText(label,
                                                                     self.fonts['settings_texts'],
                                                                     (WINDOW_CENTER[0], y),
-                                                                    COLOR['clickable_text_buttons'],
-                                                                    COLOR['clickable_text_buttons_hovered'],
+                                                                    COLORS['clickable_text_buttons'],
+                                                                    COLORS['clickable_text_buttons_hovered'],
                                                                     self.menu_select_sound,
                                                                     self.menu_hover_sound))
                             y += 40
@@ -458,7 +460,7 @@ class Game:
             fade_to_black(self, duration=GAME_OVER_FADE_DURATION)
             clear_input()
             change_track(self, 'game_over', loop=True)
-            self.text_surfaces['game_over_score'] = self.fonts['game_over_score'].render(f"Score: {STATS['score']}", True, COLOR['game_over_text'])
+            self.text_surfaces['game_over_score'] = self.fonts['game_over_score'].render(f"Score: {STATS['score']}", True, COLORS['game_over_text'])
             self.text_rects['game_over_score'] = self.text_surfaces['game_over_score'].get_rect(topleft=(10, 10))
             
         elif new == 'settings':
@@ -467,7 +469,7 @@ class Game:
 
     def start_screen(self, dt: float) -> None:
         self.menu_space.step(dt)
-        self.screen.fill(COLOR['start_screen_bg'])
+        self.screen.fill(COLORS['start_screen_bg'])
         scaled_pos = get_scaled_mouse_pos(self)
 
         # --- hover sound ---
@@ -590,7 +592,7 @@ class Game:
         self.draw_shadow_guardian_health_bar()
         self.draw_rotten_shadow_health_bar()
         self.draw_hearts()
-        self.draw_score_text(COLOR[f'score_{self.current_phase}_phase'], COLOR[f'score_shadow_{self.current_phase}_phase'])
+        self.draw_score_text(COLORS[f'score_{self.current_phase}_phase'], COLORS[f'score_shadow_{self.current_phase}_phase'])
         # present_frame
 
     def pause_menu(self, dt: float) -> None:
@@ -609,7 +611,7 @@ class Game:
             if not getattr(self, 'quit_prompt', False):
                 # --- display main pause menu ---
                 self.draw_hearts()
-                self.draw_score_text(COLOR[f'score_{self.current_phase}_phase'], COLOR[f'score_shadow_{self.current_phase}_phase'])
+                self.draw_score_text(COLORS[f'score_{self.current_phase}_phase'], COLORS[f'score_shadow_{self.current_phase}_phase'])
                 self.credits_btn.update(mouse_pos, mouse_click)
                 self.credits_btn.draw(self.screen)
                 if self.credits_btn.clicked:
@@ -671,7 +673,7 @@ class Game:
         else:
             # --- display credits ---
             if not hasattr(self, 'credits_instances'): self.credits_instances = []
-            self.screen.fill(COLOR['credits_bg'])
+            self.screen.fill(COLORS['credits_bg'])
             if self.credits_title_rect.bottom > 0:
                 self.screen.blit(self.credits_title_surf, self.credits_title_rect)
                 self.credits_title_rect.bottom -= 60 * dt
@@ -768,7 +770,7 @@ class Game:
                         self.eat_fruit_sound.play()
 
     def settings_menu(self) -> None:
-        self.screen.fill(COLOR['settings_bg'])
+        self.screen.fill(COLORS['settings_bg'])
         mouse_pos = get_scaled_mouse_pos(self)
         mouse_click = pygame.mouse.get_just_pressed()[0]
 
@@ -889,8 +891,8 @@ class Game:
                             self.control_texts.append(ClickableText("Reset to Defaults",
                                                         self.fonts["settings_texts"],
                                                         (WINDOW_CENTER[0], 110),
-                                                        COLOR["clickable_text_buttons"],
-                                                        COLOR["clickable_text_buttons_hovered"],
+                                                        COLORS["clickable_text_buttons"],
+                                                        COLORS["clickable_text_buttons_hovered"],
                                                         self.menu_select_sound,
                                                         self.menu_hover_sound))
                             y = 180
@@ -899,8 +901,8 @@ class Game:
                                 self.control_texts.append(ClickableText(label,
                                                             self.fonts["settings_texts"],
                                                             (WINDOW_CENTER[0], y),
-                                                            COLOR["clickable_text_buttons"],
-                                                            COLOR["clickable_text_buttons_hovered"],
+                                                            COLORS["clickable_text_buttons"],
+                                                            COLORS["clickable_text_buttons_hovered"],
                                                             self.menu_select_sound,
                                                             self.menu_hover_sound))
                                 y += 40
@@ -917,8 +919,8 @@ class Game:
                     # highlight selected button
                     for btn in self.control_texts:
                         if btn.text.startswith(self.waiting_for_key.replace('_', ' ').title()):
-                            btn.color = COLOR['key_binding_prompt']; btn.hover_color = COLOR['key_binding_prompt']; btn.hovered = True
-                    prompt = self.fonts['settings_texts'].render("Press new key...", True, COLOR['key_binding_prompt'])
+                            btn.color = COLORS['key_binding_prompt']; btn.hover_color = COLORS['key_binding_prompt']; btn.hovered = True
+                    prompt = self.fonts['settings_texts'].render("Press new key...", True, COLORS['key_binding_prompt'])
                     rect = prompt.get_rect(center=(WINDOW_CENTER[0], WINDOW_HEIGHT - 60))
                     self.screen.blit(prompt, rect)
 
@@ -938,7 +940,7 @@ class Game:
 
                     # draw percentage text
                     percent = int(volumes[label] * 100)
-                    percent_surface = self.fonts['settings_texts'].render(f"{percent}%", True, COLOR['clickable_text_buttons'])
+                    percent_surface = self.fonts['settings_texts'].render(f"{percent}%", True, COLORS['clickable_text_buttons'])
                     percent_rect = percent_surface.get_rect(center=(WINDOW_CENTER[0], entry["rect"].centery))
                     self.screen.blit(percent_surface, percent_rect)
 
@@ -1178,22 +1180,22 @@ class Game:
                             'rotten_shadow_name': pygame.font.Font(join(self.FONT_DIR, 'slkscr.ttf'), ROTTEN_SHADOW_NAME_FONT_SIZE)}
 
         # --- pre-render non-clickable static texts ---
-        self.text_surfaces: dict[str, pygame.Surface] = {'title': self.fonts['title'].render("Shadow Drift", True, COLOR['title_text']),
-                                    'game_over': self.fonts['game_over'].render("Game Over!", True, COLOR['game_over_text']),
-                                    'game_over_hint': self.fonts['game_over_hint'].render("Play again: " + ("START" if self.controller else "ENTER") + "\nClose game: " + ("HOME" if self.controller else "ESC"), True, COLOR['game_over_text']),
-                                    'start_hint': self.fonts['start_hint'].render("Start game: " + ("START" if self.controller else "RETURN") + "\nClose game: " + ("HOME" if self.controller else "ESC"), True, COLOR['start_hint']),
-                                    'credits_hint': self.fonts['credits_hint'].render("Press A or B" if self.controller else "Press ESC or RETURN", True, COLOR['credits_hint']),
-                                    'settings': self.fonts['settings_headers'].render("Settings", True, COLOR['settings_headers']),
-                                    'controls': self.fonts['settings_headers'].render("Controls", True, COLOR['settings_headers']),
-                                    'audio': self.fonts['settings_headers'].render("Audio", True, COLOR['settings_headers']),
-                                    'quit_prompt_heading': self.fonts['quit_prompt_heading'].render("Close the game without saving?", True, COLOR['quit_prompt_heading']),
-                                    'quit_icon_text': self.fonts['quit_icon_text'].render("Quit", True, COLOR['quit_icon_text']),
-                                    'play_icon_text': self.fonts['quit_icon_text'].render("Continue", True, COLOR['play_icon_text']),
-                                    'settings_icon_text': self.fonts['quit_icon_text'].render("Settings", True, COLOR['settings_icon_text']),
-                                    'shadow_guardian_name': self.fonts['shadow_guardian_name'].render("Shadow Guardian", True, COLOR['shadow_guardian_name']),
-                                    'shadow_guardian_name_shadow': self.fonts['shadow_guardian_name'].render("Shadow Guardian", True, COLOR['shadow_guardian_name_shadow']),
-                                    'rotten_shadow_name': self.fonts['rotten_shadow_name'].render("Rotten Shadow", True, COLOR['rotten_shadow_name']),
-                                    'rotten_shadow_name_shadow': self.fonts['rotten_shadow_name'].render("Rotten Shadow", True, COLOR['rotten_shadow_name_shadow'])}
+        self.text_surfaces: dict[str, pygame.Surface] = {'title': self.fonts['title'].render("Shadow Drift", True, COLORS['title_text']),
+                                    'game_over': self.fonts['game_over'].render("Game Over!", True, COLORS['game_over_text']),
+                                    'game_over_hint': self.fonts['game_over_hint'].render("Play again: " + ("START" if self.controller else "ENTER") + "\nClose game: " + ("HOME" if self.controller else "ESC"), True, COLORS['game_over_text']),
+                                    'start_hint': self.fonts['start_hint'].render("Start game: " + ("START" if self.controller else "RETURN") + "\nClose game: " + ("HOME" if self.controller else "ESC"), True, COLORS['start_hint']),
+                                    'credits_hint': self.fonts['credits_hint'].render("Press A or B" if self.controller else "Press ESC or RETURN", True, COLORS['credits_hint']),
+                                    'settings': self.fonts['settings_headers'].render("Settings", True, COLORS['settings_headers']),
+                                    'controls': self.fonts['settings_headers'].render("Controls", True, COLORS['settings_headers']),
+                                    'audio': self.fonts['settings_headers'].render("Audio", True, COLORS['settings_headers']),
+                                    'quit_prompt_heading': self.fonts['quit_prompt_heading'].render("Close the game without saving?", True, COLORS['quit_prompt_heading']),
+                                    'quit_icon_text': self.fonts['quit_icon_text'].render("Quit", True, COLORS['quit_icon_text']),
+                                    'play_icon_text': self.fonts['quit_icon_text'].render("Continue", True, COLORS['play_icon_text']),
+                                    'settings_icon_text': self.fonts['quit_icon_text'].render("Settings", True, COLORS['settings_icon_text']),
+                                    'shadow_guardian_name': self.fonts['shadow_guardian_name'].render("Shadow Guardian", True, COLORS['shadow_guardian_name']),
+                                    'shadow_guardian_name_shadow': self.fonts['shadow_guardian_name'].render("Shadow Guardian", True, COLORS['shadow_guardian_name_shadow']),
+                                    'rotten_shadow_name': self.fonts['rotten_shadow_name'].render("Rotten Shadow", True, COLORS['rotten_shadow_name']),
+                                    'rotten_shadow_name_shadow': self.fonts['rotten_shadow_name'].render("Rotten Shadow", True, COLORS['rotten_shadow_name_shadow'])}
 
         # credits title
         self.credits_title_surf = self.text_surfaces['title'].copy()
@@ -1254,17 +1256,17 @@ class Game:
                                       ClickableIcon(pygame.image.load(join(self.IMG_DIR, "resume_button.png")).convert_alpha(),(WINDOW_WIDTH - 170, 70)),
                                       ClickableIcon(pygame.image.load(join(self.IMG_DIR, "cog_wheel.png")).convert_alpha(),(WINDOW_WIDTH - 270, 70))]
 
-        self.main_settings_buttons: list[ClickableText] = [ClickableText("Audio", self.fonts['settings_texts'], (WINDOW_CENTER[0], 300), COLOR ['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound),
-                                      ClickableText("Controls", self.fonts['settings_texts'], (WINDOW_CENTER[0], 380), COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound),
-                                      ClickableText("Back", self.fonts['settings_texts'], (WINDOW_CENTER[0], WINDOW_HEIGHT - 60), COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound),]
+        self.main_settings_buttons: list[ClickableText] = [ClickableText("Audio", self.fonts['settings_texts'], (WINDOW_CENTER[0], 300), COLORS ['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound),
+                                      ClickableText("Controls", self.fonts['settings_texts'], (WINDOW_CENTER[0], 380), COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound),
+                                      ClickableText("Back", self.fonts['settings_texts'], (WINDOW_CENTER[0], WINDOW_HEIGHT - 60), COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound),]
         
         # --- quit prompt ---
         # surface
         self.quit_prompt_surface = pygame.Surface((QUIT_RECT_WIDTH + 2*QUIT_RECT_OUTLINE_THICKNESS, QUIT_RECT_HEIGHT + 2*QUIT_RECT_OUTLINE_THICKNESS), pygame.SRCALPHA)
         # rect outline
-        pygame.draw.rect(self.quit_prompt_surface, COLOR['quit_prompt_rect_outline'], pygame.Rect(0,0,QUIT_RECT_WIDTH + 2*QUIT_RECT_OUTLINE_THICKNESS,QUIT_RECT_HEIGHT + 2*QUIT_RECT_OUTLINE_THICKNESS), border_radius=QUIT_RECT_ROUNDING + QUIT_RECT_OUTLINE_THICKNESS)
+        pygame.draw.rect(self.quit_prompt_surface, COLORS['quit_prompt_rect_outline'], pygame.Rect(0,0,QUIT_RECT_WIDTH + 2*QUIT_RECT_OUTLINE_THICKNESS,QUIT_RECT_HEIGHT + 2*QUIT_RECT_OUTLINE_THICKNESS), border_radius=QUIT_RECT_ROUNDING + QUIT_RECT_OUTLINE_THICKNESS)
         # rect
-        pygame.draw.rect(self.quit_prompt_surface, COLOR['quit_prompt_rect'], pygame.Rect(QUIT_RECT_OUTLINE_THICKNESS,QUIT_RECT_OUTLINE_THICKNESS,QUIT_RECT_WIDTH,QUIT_RECT_HEIGHT),border_radius=QUIT_RECT_ROUNDING)
+        pygame.draw.rect(self.quit_prompt_surface, COLORS['quit_prompt_rect'], pygame.Rect(QUIT_RECT_OUTLINE_THICKNESS,QUIT_RECT_OUTLINE_THICKNESS,QUIT_RECT_WIDTH,QUIT_RECT_HEIGHT),border_radius=QUIT_RECT_ROUNDING)
         self.quit_prompt_rect = self.quit_prompt_surface.get_rect(center=WINDOW_CENTER)
         # clickable texts (yes/no)
         cx, cy = self.quit_prompt_rect.center
@@ -1272,23 +1274,23 @@ class Game:
         self.yes_btn = ClickableText("Yes", 
                                      self.fonts['quit_prompt_options'],
                                      (cx - 120, y),
-                                     COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'],
+                                     COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'],
                                      self.menu_select_sound, self.menu_hover_sound)
         self.no_btn = ClickableText("No", self.fonts["quit_prompt_options"],
                                     (cx + 120, y),
-                                    COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'],
+                                    COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'],
                                     self.menu_select_sound, self.menu_hover_sound)
         
         # --- credits clickable text ---
         self.credits_btn = ClickableText("Credits", 
                                          self.fonts['credits_button'],
                                          (80, WINDOW_HEIGHT - 30),
-                                         COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'],
+                                         COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'],
                                          self.menu_select_sound, self.menu_hover_sound)
         
         # --- keybinding clickable texts ---
         if not hasattr(self, "control_texts"):
-            self.control_texts = [ClickableText('Reset to Defaults', self.fonts['settings_texts'], (WINDOW_CENTER[0], 110), COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound)]
+            self.control_texts = [ClickableText('Reset to Defaults', self.fonts['settings_texts'], (WINDOW_CENTER[0], 110), COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'], self.menu_select_sound, self.menu_hover_sound)]
             y = 180
             for action, key in KEY_BINDINGS.items():
                 label = f"{action.replace('_', ' ').title()}: {pygame.key.name(key).upper()}"
@@ -1296,8 +1298,8 @@ class Game:
                     label,
                     self.fonts['settings_texts'],
                     (WINDOW_CENTER[0], y),
-                    COLOR['clickable_text_buttons'],
-                    COLOR['clickable_text_buttons_hovered'],
+                    COLORS['clickable_text_buttons'],
+                    COLORS['clickable_text_buttons_hovered'],
                     self.menu_select_sound,
                     self.menu_hover_sound)
                 self.control_texts.append(btn)
@@ -1307,16 +1309,16 @@ class Game:
         self.audio_texts = []
         labels = [("Master", 300), ("Music", 360), ("SFX", 420)]
         for label, y in labels:
-            text_surface = self.fonts["settings_texts"].render(label, True, COLOR['clickable_text_buttons'])
+            text_surface = self.fonts["settings_texts"].render(label, True, COLORS['clickable_text_buttons'])
             text_rect = text_surface.get_rect(midleft=(WINDOW_CENTER[0] - 250, y))
 
             minus_btn = ClickableText("-", self.fonts["settings_texts"],
                                     (WINDOW_CENTER[0] + 90, y),
-                                    COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'],
+                                    COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'],
                                     self.menu_select_sound, self.menu_hover_sound)
             plus_btn = ClickableText("+", self.fonts["settings_texts"],
                                     (WINDOW_CENTER[0] + 140, y),
-                                    COLOR['clickable_text_buttons'], COLOR['clickable_text_buttons_hovered'],
+                                    COLORS['clickable_text_buttons'], COLORS['clickable_text_buttons_hovered'],
                                     self.menu_select_sound, self.menu_hover_sound)
             self.audio_texts.append({"label": label, "text": text_surface, "rect": text_rect,
                                         "minus": minus_btn, "plus": plus_btn})
@@ -2032,7 +2034,7 @@ class Game:
         if not self.player.is_alive:
             return
         # --- enemy collisions ---
-        if not self.player.iframes and self.player.can_collide and not self.player.dashing:
+        if not self.player.iframes_timer.active and not self.player.ability_lasting_timer.active and not self.player.dash_lasting_timer.active:
             hit_enemy = pygame.sprite.spritecollide(self.player, self.enemy_sprites, False, lambda s1, s2: bool(pygame.sprite.collide_mask(s1, s2)))
             if hit_enemy:
                 for enemy in hit_enemy: 
@@ -2046,7 +2048,8 @@ class Game:
                     self.player.health -= 1
                 if self.player.health >= 1:
                     self.damage_sound.play()
-                    self.player.activate_iframes()
+                    if not self.player.ability_lasting_timer.active:
+                        self.player.iframes_timer.activate()
                 else:
                     self.player.is_alive = False
                     self.death_sound.play()
@@ -2061,9 +2064,9 @@ class Game:
         eaten_fruits = pygame.sprite.spritecollide(self.player, self.fruit_sprites, True, lambda s1, s2: bool(pygame.sprite.collide_mask(s1, s2)))
         if eaten_fruits:
             for fruit in eaten_fruits:
-                last_stats = [STATS['score'], self.player.health, self.player.banana_boost_start, self.player.fire_power_start, self.player.extra_life]
+                last_stats = [STATS['score'], self.player.health, self.player.banana_boost_timer.start_time, self.player.banana_boost_timer.active, self.player.fire_power_lasting_timer.active, self.player.fire_power_lasting_timer.start_time, self.player.extra_life]
                 fruit.apply_effect()
-                new_stats = [STATS['score'], self.player.health, self.player.banana_boost_start, self.player.fire_power_start, self.player.extra_life]
+                new_stats = [STATS['score'], self.player.health, self.player.banana_boost_timer.start_time, self.player.banana_boost_timer.active, self.player.fire_power_lasting_timer.active, self.player.fire_power_lasting_timer.start_time, self.player.extra_life]
                 if new_stats != last_stats:
                     fruit.display_pickup_message(self.fonts['effect_texts'], self.FRUIT_PICKUP_TEXTS)
                 self.eat_fruit_sound.play()
@@ -2124,19 +2127,19 @@ class Game:
         # --- base bar: REAL health ---
         health_bar_rect = pygame.Rect(0, 0, target_width, BOSS_HEALTH_BAR_HEIGHT)
             
-        pygame.draw.rect(bar_surface, COLOR['shadow_guardian_health_bar'], health_bar_rect, border_radius=2)
+        pygame.draw.rect(bar_surface, COLORS['shadow_guardian_health_bar'], health_bar_rect, border_radius=2)
 
         # --- damage/transition bar ---
         if current_width > target_width:
             transition_width = current_width - target_width
             transition_rect = pygame.Rect(target_width, 0, transition_width, BOSS_HEALTH_BAR_HEIGHT)
             
-            pygame.draw.rect(bar_surface, COLOR['shadow_guardian_health_bar_damage'], transition_rect, border_radius=1)
+            pygame.draw.rect(bar_surface, COLORS['shadow_guardian_health_bar_damage'], transition_rect, border_radius=1)
 
         # --- bar border ---
         border_rect = pygame.Rect(0, 0, BOSS_HEALTH_BAR_LENGTH, BOSS_HEALTH_BAR_HEIGHT)
         
-        pygame.draw.rect(bar_surface, COLOR['shadow_guardian_health_bar_border'], border_rect, width=3, border_radius=1)
+        pygame.draw.rect(bar_surface, COLORS['shadow_guardian_health_bar_border'], border_rect, width=3, border_radius=1)
 
         # --- adjust transparency ---
         bar_world_rect = pygame.Rect(bar_x, bar_y, BOSS_HEALTH_BAR_LENGTH, BOSS_HEALTH_BAR_HEIGHT)
@@ -2185,19 +2188,19 @@ class Game:
         # --- base bar: REAL health ---
         health_bar_rect = pygame.Rect(0, 0, target_width, BOSS_HEALTH_BAR_HEIGHT)
             
-        pygame.draw.rect(bar_surface, COLOR['rotten_shadow_health_bar'], health_bar_rect, border_radius=2)
+        pygame.draw.rect(bar_surface, COLORS['rotten_shadow_health_bar'], health_bar_rect, border_radius=2)
 
         # --- damage/transition bar ---
         if current_width > target_width:
             transition_width = current_width - target_width
             transition_rect = pygame.Rect(target_width, 0, transition_width, BOSS_HEALTH_BAR_HEIGHT)
             
-            pygame.draw.rect(bar_surface, COLOR['rotten_shadow_health_bar_damage'], transition_rect, border_radius=1)
+            pygame.draw.rect(bar_surface, COLORS['rotten_shadow_health_bar_damage'], transition_rect, border_radius=1)
 
         # --- bar border ---
         border_rect = pygame.Rect(0, 0, BOSS_HEALTH_BAR_LENGTH, BOSS_HEALTH_BAR_HEIGHT)
         
-        pygame.draw.rect(bar_surface, COLOR['rotten_shadow_health_bar_border'], border_rect, width=3, border_radius=1)
+        pygame.draw.rect(bar_surface, COLORS['rotten_shadow_health_bar_border'], border_rect, width=3, border_radius=1)
 
         # --- adjust transparency ---
         bar_world_rect = pygame.Rect(bar_x, bar_y, BOSS_HEALTH_BAR_LENGTH, BOSS_HEALTH_BAR_HEIGHT)

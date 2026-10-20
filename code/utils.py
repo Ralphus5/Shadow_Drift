@@ -188,12 +188,50 @@ def title_flash(game: Game) -> None:
         surf = game.text_surfaces['title'].copy()
         surf.set_alpha(flicker)
         rect = surf.get_rect(center=game.text_rects['title'].center)
-        game.screen.fill(COLOR['start_screen_bg'])
+        game.screen.fill(COLORS['start_screen_bg'])
         game.screen.blit(surf, rect)
         present_frame(game)
         game.clock.tick(FPS)
 
 # --- time system ---
+class Timer:
+    def __init__(self, game: Game, duration: float, use_play_time: bool = True, autostart: bool = False, repeat: bool = False, callback: Optional[Callable] = None):
+        self.game = game
+        self.duration = duration
+        self.original_duration = self.duration
+        self.use_play_time = use_play_time
+        self.repeat = repeat
+        self.callback = callback
+        self.start_time = 0.0
+        self.active = False
+        self.elapsed_time = 0.0
+
+        if autostart:
+            self.activate()
+
+    @property
+    def current_time(self) -> float:
+        return self.game.play_time if self.use_play_time else self.game.runtime
+
+    def activate(self, alternate_duration: Optional[float] = None) -> None:
+        self.duration = alternate_duration if alternate_duration else self.original_duration
+        self.active = True
+        self.start_time = self.current_time
+
+    def deactivate(self) -> None:
+        self.active = False
+        self.elapsed_time = 0.0
+
+    def update(self) -> None:
+        if self.active:
+            self.elapsed_time = self.current_time - self.start_time
+            if self.elapsed_time >= self.duration:
+                if self.callback:
+                    self.callback()
+                self.deactivate()
+                if self.repeat:
+                    self.activate(self.duration)
+                    
 def update_play_time(game: Game) -> None:
     if not game.is_paused and game.play_start is not None:
         game.play_time = perf_counter() - game.play_start - game.total_paused
