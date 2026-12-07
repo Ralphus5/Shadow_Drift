@@ -711,7 +711,7 @@ class Game:
             Fireball(self,
                      self.LAYERS['player_fireballs'],
                      (self.all_sprites, self.secret_fireballs),
-                     self.fireball_image,
+                     self.fireball_images,
                      pygame.Vector2(cos(angle_rad), -sin(angle_rad)) * (-1 if not self.player.facing_right else 1),
                      origin=self.dead_player_rect.center)
             self.show_fireball = False
@@ -1360,8 +1360,8 @@ class Game:
         self.player_death_animation_frames: list = [pygame.image.load(join(self.IMG_DIR, 'player_death_animation', f'explosion{i}.png')).convert_alpha() for i in range(17)]
 
         # --- fireballs2 ---
-        self.fireball_image = pygame.image.load(join(self.IMG_DIR, 'fireball.png')).convert_alpha()
-        self.blue_fireball_image = pygame.image.load(join(self.IMG_DIR, 'blue_fireball.png')).convert_alpha()
+        self.fireball_images: list[pygame.Surface] = import_image_folder(join(self.IMG_DIR, 'fireball'))
+        self.blue_fireball_images: list[pygame.Surface] = import_image_folder(join(self.IMG_DIR, 'blue_fireball'))
 
         # --- other entities ---
         self.rectangle_sprite_variants: list = [pygame.image.load(join(self.IMG_DIR, f"obstacle_{width}.png")).convert_alpha() for width in (250, 300, 350, 400)]

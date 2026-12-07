@@ -140,9 +140,10 @@ BANANA_TRAIL_LIFETIME: float = 0.53
 ROTTEN_SHADOW_ENRAGE_FLASH_SPEED: float = 16.0
 LIGHTNING_DURATION: float = 1.8
 LIGHTNING_BOLT_CHANCE_PER_FRAME: float = 0.007
+FIREBALL_ANIMATION_SPEED: float = 0.4
 
 # backgrounds
-BACKGROUND_FRAME_INTERVALL: int = 70
+BACKGROUND_FRAME_INTERVALL: float = 0.06
 BACKGROUND_SCROLLABILITIES: dict[str, str | None] = {'rectangle': 'right',
                                               'arrow': 'left',
                                               'icicle': None,
@@ -222,8 +223,8 @@ SCORE_UPDATE_TIME: int = 3000 #ms
 
 # player
 PLAYER_IFRAMES_DURATION: float = 1.2 # seconds
-DEFAULT_PLAYER_SPEED: int = 250
-ONE_LIFE_PLAYER_SPEED: int = 300
+DEFAULT_PLAYER_SPEED: int = 280
+ONE_LIFE_PLAYER_SPEED: int = 330
 PLAYER_ABILITY_DURATION: float = 1.6 # seconds
 PLAYER_ABILITY_COOLDOWN: float = 15.0 # seconds
 DASH_DURATION: float = 0.12 # seconds (also determines dash distance)
@@ -235,7 +236,7 @@ COIN_SPAWNS_PER_MINUTE: float = 14.00
 COIN_SPAWN_JITTER: tuple[float, float] = (0.15, 1.85)
 COIN_POINTS: int = 2
 COIN_SPEED_RANGE: tuple[int, int] = (100, 220)
-COIN_FRAME_INTERVALL: int = 35
+COIN_FRAME_INTERVALL: float = 0.04
 
 # fruits
 FRUIT_SPAWNS_PER_MINUTE: float = 4.2
@@ -243,7 +244,7 @@ FRUIT_SPAWN_JITTER: tuple[float, float] = (0.5, 1.5)
 FRUITS_SPAWN_PROBABILITIES: dict[str, float] = {'apple': 0.8, 'blueberry': 0.4, 'banana': 0.5, 'chili': 0.25, 'grapes': 0.4, 'pear': 0.2}
 FRUIT_SPEED_RANGE: tuple[int, int] = (100, 220)
 APPLE_POINTS: int = 10
-BANANA_SPEED_BOOST: int = 150
+BANANA_SPEED_BOOST: int = 160
 BANANA_BOOST_DURATION: float = 25.0
 FIRE_POWER_DURATION: float = 25.0
 FIREBALL_SHOOT_COOLDOWN: float = 0.55

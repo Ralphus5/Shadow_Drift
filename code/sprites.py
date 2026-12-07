@@ -6,7 +6,7 @@ class Player(pygame.sprite.Sprite):
         # --- parameters ---
         self.game = game
         self._layer = self.game.LAYERS['player']
-        super().__init__(groups)
+        super().__init__(*groups)
 
         # --- timers ---
         self.timers: list[Timer] = []
@@ -121,7 +121,7 @@ class Player(pygame.sprite.Sprite):
             Fireball(self.game,
                     self.game.LAYERS['player_fireballs'],
                     (self.game.all_sprites, self.game.player_fireball_sprites),
-                    self.game.fireball_image,
+                    self.game.fireball_images,
                     shoot_direction,
                     origin=self.rect.center)
 
@@ -352,61 +352,73 @@ class PlayerBananaTrail(pygame.sprite.Sprite):
             self.kill()
 
 class Fireball(pygame.sprite.Sprite):
-    def __init__(self, game: Game, layer: float, groups: Iterable[pygame.sprite.AbstractGroup], image: pygame.Surface, direction: pygame.Vector2, origin: Optional[tuple[int,int]|tuple[float,float]|pygame.Vector2] = None, spawn_offset: int = 40) -> None:
+    def __init__( self, game: Game, layer: float, groups: Iterable[pygame.sprite.AbstractGroup], images: list[pygame.Surface] | pygame.Surface, direction: pygame.Vector2, origin: Optional[tuple[int, int] | tuple[float, float] | pygame.Vector2] = None, spawn_offset: int = 40) -> None:
         self.game = game
         self._layer = layer
         super().__init__(*groups)
         self.game.shoot_sound.play()
-        self.speed = FIRE_BALL_SPEED
 
-        # --- direction ---
+        self.speed = FIRE_BALL_SPEED
+        self.frames = images if isinstance(images, list) else [images]
+        self.frame_index = 0.0
+
         if direction.length_squared() == 0:
             direction = pygame.Vector2(1, 0)
         self.direction = direction.normalize()
+        self.angle_deg = degrees(atan2(-self.direction.y, self.direction.x))
 
-        # --- base image and rotation ---
-        base_img = image
-        angle_deg = degrees(atan2(-self.direction.y, self.direction.x))
-        self.image = pygame.transform.rotozoom(base_img, angle_deg, 1.0)
+        base_origin = (
+            pygame.Vector2(self.game.player.rect.center)
+            if origin is None
+            else pygame.Vector2(origin)
+        )
+        start_pos = base_origin + self.direction * spawn_offset
 
-        # --- spawn position ---
-        if origin is None:
-            origin = pygame.Vector2(self.game.player.rect.center)
-        else:
-            origin = pygame.Vector2(origin)
-
-        center = origin + self.direction * spawn_offset
-        self.rect: pygame.FRect = self.image.get_frect(center=center)
+        self.image = pygame.transform.rotozoom(self.frames[0], self.angle_deg, 1.0)
+        self.rect: pygame.FRect = self.image.get_frect(center=start_pos)
         self.mask = pygame.mask.from_surface(self.image)
 
     def update(self, dt: float) -> None:
+        # Advance animation frame safely
+        self.frame_index += FIREBALL_ANIMATION_SPEED
+        if self.frame_index >= len(self.frames):
+            self.frame_index = 0.0
+
+        current_frame = self.frames[int(self.frame_index)]
+        center = self.rect.center
+
+        # Rotate the current source frame cleanly and keep center aligned
+        self.image = pygame.transform.rotozoom(current_frame, self.angle_deg, 1.0)
+        self.rect = self.image.get_frect(center=center)
+        self.mask = pygame.mask.from_surface(self.image)
+
+        # Move smoothly by speed and dt only
         self.rect.center += self.direction * self.speed * dt
-        if (self.rect.right < 0 or self.rect.left > WINDOW_WIDTH or
-            self.rect.bottom < 0 or self.rect.top > WINDOW_HEIGHT):
+
+        if (
+            self.rect.right < 0
+            or self.rect.left > WINDOW_WIDTH
+            or self.rect.bottom < 0
+            or self.rect.top > WINDOW_HEIGHT
+        ):
             self.kill()
 
 # --- background and decoration related ---
 class AnimatedBackground(pygame.sprite.Sprite):
-    def __init__(self, game: Game, groups: Iterable[pygame.sprite.Group|pygame.sprite.LayeredUpdates], frames: list[pygame.Surface], scroll: Optional[str], interval: float = BACKGROUND_FRAME_INTERVALL) -> None:
+    def __init__(self, game: Game, groups: Iterable[pygame.sprite.Group|pygame.sprite.LayeredUpdates], frames: list[pygame.Surface], scroll: Optional[str]) -> None:
         self.game = game
         self._layer = self.game.LAYERS['backgrounds']
         super().__init__(groups)
         self.frames = frames
         self.scroll = scroll
         self.index = 0
-        self.timer = 0
-        self.interval = interval
+        self.frame_timer = Timer(game, BACKGROUND_FRAME_INTERVALL, True, True, True, callback=self._update_frame)
         self.image: pygame.Surface = self.frames[self.index]
         self.rect: pygame.Rect = self.image.get_rect(topleft=(-WINDOW_WIDTH,0) if self.scroll == 'right' else (0, 0))
         self.speed = 0
 
     def update(self, dt: float) -> None:
-        self.timer += dt * 1000
-        if self.timer >= self.interval:
-            self.timer = 0
-            self.index = (self.index + 1) % len(self.frames)
-            self.image = self.frames[self.index]
-
+        self.frame_timer.update()
         if self.scroll == 'right':
             self.rect.centerx += dt * self.speed * -1
             if self.rect.centerx <= 0:
@@ -415,6 +427,10 @@ class AnimatedBackground(pygame.sprite.Sprite):
             self.rect.centerx += dt * self.speed
             if self.rect.centerx >= WINDOW_WIDTH:
                 self.rect.topright = (WINDOW_WIDTH,0)
+
+    def _update_frame(self) -> None:
+        self.index = (self.index + 1) % len(self.frames)
+        self.image = self.frames[self.index]
 
 # --- items ---
 class Coin(pygame.sprite.Sprite):
@@ -425,8 +441,7 @@ class Coin(pygame.sprite.Sprite):
         self.frames = frames
         self.speed = speed
         self.index = 0
-        self.timer = 0
-        self.interval = COIN_FRAME_INTERVALL
+        self.frame_timer = Timer(game, COIN_FRAME_INTERVALL, True, True, True, callback=self._update_frame)
         self.image = self.frames[self.index]
         width, height = self.image.get_size()
         COIN_ATTRIBUTES: dict[str, list[tuple[int|float, int|float]]] = {'left': [(-width/2,random_of_spectrum(30,WINDOW_HEIGHT-30,bias=spawn_bias)), (1,0)], 'right': [(WINDOW_WIDTH+width/2,random_of_spectrum(30,WINDOW_HEIGHT-30,bias=spawn_bias)), (-1,0)], 'top': [(random_of_spectrum(30,WINDOW_WIDTH-30,bias=spawn_bias),-height/2), (0,1)], 'bottom': [(random_of_spectrum(30,WINDOW_WIDTH-30,bias=spawn_bias),WINDOW_HEIGHT+height/2), (0,-1)]}
@@ -435,14 +450,14 @@ class Coin(pygame.sprite.Sprite):
         self.direction = pygame.Vector2(COIN_ATTRIBUTES[spawn][1])
 
     def update(self, dt: float) -> None:
+        self.frame_timer.update()
         self.rect.center += self.direction * self.speed * dt
         if self.rect.left > WINDOW_WIDTH + 100 or self.rect.right < -100 or self.rect.top > WINDOW_HEIGHT + 100 or self.rect.bottom < -100:
             self.kill()
-        self.timer += dt * 1000
-        if self.timer >= self.interval:
-            self.timer = 0
-            self.index = (self.index + 1) % len(self.frames)
-            self.image = self.frames[self.index]
+
+    def _update_frame(self) -> None:
+        self.index = (self.index + 1) % len(self.frames)
+        self.image = self.frames[self.index]
 
 class Fruit(pygame.sprite.Sprite):
     def __init__(self, game: Game, groups: Iterable[pygame.sprite.Group|pygame.sprite.LayeredUpdates], spawn: str, speed: int|float, spawn_bias: Optional[float] = None, rotate: Optional[bool] = False) -> None:
@@ -1056,7 +1071,7 @@ class RottenShadow(pygame.sprite.Sprite):
         if self.game.play_time >= self.next_fireball_time:
             self.game.shoot_sound.play()
             self.next_fireball_time = self.game.play_time + (ROTTEN_SHADOW_FIREBALL_INTERVAL_1 if self.current_health > self.max_health/2 else ROTTEN_SHADOW_FIREBALL_INTERVAL_2)
-            self.fire_ball = Fireball(self.game, self.game.LAYERS['boss_projectiles'], (self.game.all_sprites, self.game.enemy_sprites, self.game.obstacle_sprites, self.game.boss_obstacle_sprites, self.game.rotten_shadow_fireball_sprites), self.game.blue_fireball_image, self.direction, self.rect.center)
+            self.fire_ball = Fireball(self.game, self.game.LAYERS['boss_projectiles'], (self.game.all_sprites, self.game.enemy_sprites, self.game.obstacle_sprites, self.game.boss_obstacle_sprites, self.game.rotten_shadow_fireball_sprites), self.game.blue_fireball_images, self.direction, self.rect.center)
         if self.distance_to_player.length_squared() > 5:
             self.rect.center += dt * self.speed_during_action * self.direction
 
@@ -1069,7 +1084,7 @@ class RottenShadow(pygame.sprite.Sprite):
             for angle in angles:
                 direction = pygame.Vector2(1, 0).rotate(angle + angle_modifier)
                 self.game.shoot_sound.play()
-                self.fire_ball = Fireball(self.game, self.game.LAYERS['boss_projectiles'], (self.game.all_sprites, self.game.enemy_sprites, self.game.obstacle_sprites, self.game.boss_obstacle_sprites, self.game.rotten_shadow_fireball_sprites), self.game.blue_fireball_image, direction, self.rect.center)
+                self.fire_ball = Fireball(self.game, self.game.LAYERS['boss_projectiles'], (self.game.all_sprites, self.game.enemy_sprites, self.game.obstacle_sprites, self.game.boss_obstacle_sprites, self.game.rotten_shadow_fireball_sprites), self.game.blue_fireball_images, direction, self.rect.center)
 
     def laser_attack(self) -> None:
         now = self.game.play_time

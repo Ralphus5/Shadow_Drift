@@ -4,6 +4,14 @@ import settings
 T = TypeVar('T')
 
 # --- essential game utilities ---
+def import_image_folder(path: str) -> list[pygame.Surface]:
+    surf_list: list[pygame.Surface] = []
+    with os.scandir(path) as entries:
+        files = sorted([e.path for e in entries if e.is_file() and e.name.endswith('.png')])
+        for full_path in files:
+            surf_list.append(pygame.image.load(join(full_path)).convert_alpha())
+    return surf_list
+
 def clear_input() -> None:
     """Use this to prevent input from carrying over to the next screen."""
 
